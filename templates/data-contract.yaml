@@ -1,0 +1,100 @@
+# Data Contract — ODCS-aligned subset
+# Standard: Open Data Contract Standard (Bitol / Linux Foundation)
+# Validate with: datacontract lint <file>
+# This is a PM-editable subset. Add fields as your team matures.
+
+apiVersion: v3.0.2
+kind: DataContract
+id: urn:datacontract:product:replace-me
+name: replace_me
+version: 1.0.0
+status: draft
+
+description:
+  purpose: One row per <entity action>, deduplicated by <key>.
+  usage: Feeds <dashboard or decision>.
+  limitations: <known gaps, coverage bias, exclusions>
+
+team:
+  - username: pm-name
+    role: owner
+  - username: data-lead
+    role: data steward
+
+servers:
+  - server: warehouse-prod
+    type: snowflake
+    database: analytics
+    schema: product
+    table: replace_me
+
+schema:
+  - name: replace_me
+    logicalType: object
+    physicalType: table
+    properties:
+      - name: event_id
+        logicalType: string
+        physicalType: varchar
+        required: true
+        unique: true
+        description: Idempotency key.
+        classification: internal
+
+      - name: user_id
+        logicalType: string
+        physicalType: varchar
+        required: true
+        unique: false
+        description: Anonymized user identifier.
+        classification: pii
+
+      - name: occurred_at
+        logicalType: timestamp
+        physicalType: timestamp_ntz
+        required: true
+        description: UTC timestamp of the event.
+        classification: internal
+
+quality:
+  - type: library
+    rule: rowCount > 0
+    dimension: completeness
+    mustBeGreaterThan: 0
+
+  - type: sql
+    query: |
+      SELECT COUNT(*) FROM replace_me
+      WHERE event_id IS NULL
+    dimension: completeness
+    mustBe: 0
+
+  - type: sql
+    query: |
+      SELECT COUNT(*) - COUNT(DISTINCT event_id) FROM replace_me
+    dimension: uniqueness
+    mustBe: 0
+
+slaProperties:
+  - property: frequency
+    value: 1
+    unit: d
+  - property: latency
+    value: 4
+    unit: h
+  - property: retention
+    value: 400
+    unit: d
+
+privacy:
+  containsPersonalData: true
+  lawfulBasis: contract
+  retentionJustification: <why this period>
+  deletionMethod: <cascade, pseudonymization, hard delete>
+  thirdParties:
+    - name: <vendor>
+      purpose: <purpose>
+
+changeManagement:
+  breakingChangeNoticeDays: 30
+  contact: <email or channel>
